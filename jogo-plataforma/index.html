@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Jogo de Plataforma</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #1b263b;
+            font-family: "Segoe UI", Arial, sans-serif;
+            touch-action: none;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            aspect-ratio: 960 / 480;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            border: 4px solid #e0e1dd;
+            background: #87CEEB;
+        }
+        :fullscreen canvas,
+        :-webkit-full-screen canvas {
+            width: 100vw;
+            height: 100vh;
+            max-width: 100vw;
+            max-height: 100vh;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+        }
+        #fullscreen-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 30;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(29, 53, 87, 0.85);
+            color: #f1faee;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 25;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(27, 38, 59, 0.65);
+        }
+        #start-screen.hidden {
+            display: none;
+        }
+        .start-card {
+            background: rgba(29, 53, 87, 0.96);
+            border: 3px solid #f1faee;
+            border-radius: 18px;
+            padding: 28px 36px;
+            text-align: center;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+        .start-card h1 {
+            margin: 0 0 18px 0;
+            color: #ffd166;
+            font-size: clamp(24px, 5vw, 38px);
+        }
+        #start-btn {
+            padding: 14px 36px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #1d3557;
+            background: #ffd166;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #c99a2e;
+            touch-action: manipulation;
+        }
+        #start-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #c99a2e;
+        }
+        #touch-controls {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 15;
+            pointer-events: none;
+        }
+        body.is-touch #touch-controls {
+            display: block;
+        }
+        .dpad {
+            position: fixed;
+            bottom: 18px;
+            left: 18px;
+            display: flex;
+            gap: 14px;
+            pointer-events: auto;
+        }
+        .jump-area {
+            position: fixed;
+            bottom: 18px;
+            right: 18px;
+            pointer-events: auto;
+        }
+        .ctrl-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 18px;
+            border: 2px solid rgba(241, 250, 238, 0.45);
+            background: rgba(29, 53, 87, 0.7);
+            color: #f1faee;
+            font-size: 26px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+        .ctrl-btn.active {
+            background: rgba(244, 162, 97, 0.9);
+            color: #1d3557;
+            transform: scale(0.95);
+        }
+        #btn-jump {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            background: rgba(230, 57, 70, 0.75);
+        }
+        #btn-jump.active {
+            background: rgba(255, 209, 102, 0.95);
+            color: #1d3557;
+        }
+        #error-box {
+            display: none;
+            position: fixed;
+            top: 56px;
+            left: 12px;
+            right: 12px;
+            z-index: 99;
+            background: rgba(200, 0, 0, 0.9);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <canvas id="game" width="960" height="480"></canvas>
+    </div>
+
+    <div id="error-box"></div>
+    <button id="fullscreen-btn" type="button">⛶ Tela Cheia</button>
+
+    <div id="start-screen">
+        <div class="start-card">
+            <h1>Jogo de Plataforma</h1>
+            <button id="start-btn" type="button">Começar</button>
+        </div>
+    </div>
+
+    <div id="touch-controls">
+        <div class="dpad">
+            <button id="btn-left" class="ctrl-btn" type="button" aria-label="Esquerda">◀</button>
+            <button id="btn-right" class="ctrl-btn" type="button" aria-label="Direita">▶</button>
+        </div>
+        <div class="jump-area">
+            <button id="btn-jump" class="ctrl-btn" type="button" aria-label="Pular">▲</button>
+        </div>
+    </div>
+
+    <script>
+        // Mostra qualquer erro na própria tela
+        window.addEventListener("error", function(e) {
+            var box = document.getElementById("error-box");
+            box.style.display = "block";
+            box.textContent = "Erro: " + e.message + " (linha " + e.lineno + ")";
+        });
+
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var fullscreenBtn = document.getElementById("fullscreen-btn");
+        var startScreen = document.getElementById("start-screen");
+        var startBtn = document.getElementById("start-btn");
+        var GRAVITY = 0.65;
+        var keys = {};
+        var playerSprites = {
+            idle: new Image(),
+            run: [new Image(), new Image()],
+            jump: new Image(),
+            win: new Image()
+        };
+        playerSprites.idle.src = "Sprites/spritesidle.png.png";
+        playerSprites.run[0].src = "Sprites/spritesrun1.png.png";
+        playerSprites.run[1].src = "Sprites/spritesrun2.png.png";
+        playerSprites.jump.src = "Sprites/spritesjump.png.png";
+        playerSprites.win.src = "Sprites/spriteswin.png.png";
+        var spriteBounds = new WeakMap();
+        var spriteMeasureCanvas = document.createElement("canvas");
+        var spriteMeasureCtx = spriteMeasureCanvas.getContext("2d");
+
+        function getSpriteBounds(sprite) {
+            var bounds = spriteBounds.get(sprite);
+            if (bounds) return bounds;
+
+            var width = sprite.naturalWidth;
+            var height = sprite.naturalHeight;
+            spriteMeasureCanvas.width = width;
+            spriteMeasureCanvas.height = height;
+            spriteMeasureCtx.drawImage(sprite, 0, 0);
+
+            var pixels = spriteMeasureCtx.getImageData(0, 0, width, height).data;
+            var left = width;
+            var top = height;
+            var right = -1;
+            var bottom = -1;
+            for (var y = 0; y < height; y++) {
+                for (var x = 0; x < width; x++) {
+                    if (pixels[(y * width + x) * 4 + 3] > 16) {
+                        left = Math.min(left, x);
+                        top = Math.min(top, y);
+                        right = Math.max(right, x);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+
+            bounds = right >= left && bottom >= top
+                ? { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
+                : { x: 0, y: 0, width: width, height: height };
+            spriteBounds.set(sprite, bounds);
+            return bounds;
+        }
+
+        var isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+        if (isTouchDevice) {
+            document.body.classList.add("is-touch");
+        }
+
+        function enterFullscreen() {
+            var target = document.documentElement;
+            try {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    if (target.requestFullscreen) {
+                        var p = target.requestFullscreen();
+                        if (p && p.catch) p.catch(function(){});
+                    } else if (target.webkitRequestFullscreen) {
+                        target.webkitRequestFullscreen();
+                    }
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock("landscape").catch(function(){});
+                    }
+                }
+            } catch (err) {}
+        }
+
+        function updateFullscreenButton() {
+            var active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            fullscreenBtn.textContent = active ? "✕ Sair Tela Cheia" : "⛶ Tela Cheia";
+        }
+
+        fullscreenBtn.addEventListener("click", function(e) {
+            e.stopPropagation();
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } else {
+                enterFullscreen();
+            }
+        });
+
+        document.addEventListener("fullscreenchange", updateFullscreenButton);
+        document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+
+        var autoFullscreenTried = false;
+        window.addEventListener("touchstart", function() {
+            if (isTouchDevice && !autoFullscreenTried) {
+                autoFullscreenTried = true;
+                enterFullscreen();
+            }
+        }, { passive: true });
+
+        function bindTouchButton(btnId, code) {
+            var btn = document.getElementById(btnId);
+            function press(e) {
+                if (e.cancelable) e.preventDefault();
+                keys[code] = true;
+                btn.classList.add("active");
+            }
+            function release(e) {
+                if (e.cancelable) e.preventDefault();
+                keys[code] = false;
+                btn.classList.remove("active");
+            }
+            btn.addEventListener("touchstart", press, { passive: false });
+            btn.addEventListener("touchend", release, { passive: false });
+            btn.addEventListener("touchcancel", release, { passive: false });
+            btn.addEventListener("mousedown", press);
+            window.addEventListener("mouseup", function() {
+                keys[code] = false;
+                btn.classList.remove("active");
+            });
+        }
+
+        bindTouchButton("btn-left", "ArrowLeft");
+        bindTouchButton("btn-right", "ArrowRight");
+        bindTouchButton("btn-jump", "Space");
+
+        window.addEventListener("keydown", function(e) { keys[e.code] = true; });
+        window.addEventListener("keyup", function(e) { keys[e.code] = false; });
+
+        var platforms = [
+            { x: 0, y: 390, w: 220, h: 90 },
+            { x: 250, y: 340, w: 75, h: 20 },
+            { x: 450, y: 390, w: 260, h: 90 },
+            { x: 460, y: 230, w: 240, h: 24 }
+        ];
+
+        var mola = { x: 422, y: 372, w: 28, h: 18, boostY: -17.5, bounceAnim: 0 };
+        var minhoca = { x: 480, y: 214, w: 30, h: 16, vx: 1.2, alive: true };
+        var haste = { x: 675, y: 150, w: 6, h: 80, flagY: 210 };
+        var player = {
+            x: 40, y: 346, w: 28, h: 44, vx: 0, vy: 0,
+            speed: 4.2, jump: -12, onGround: false,
+            hasCrown: false, crownY: 310, facing: 1, walkCycle: 0
+        };
+
+        var gameStarted = false;
+        var won = false;
+        var timeLeft = 180;
+        var lives = 3;
+        var springLatched = false;
+        var victoryAnimationDone = false;
+        var animTime = 0;
+        var returnTimer = null;
+
+        var clouds = [
+            { x: 90, y: 70, s: 1.0, v: 0.2 },
+            { x: 340, y: 110, s: 0.8, v: 0.14 },
+            { x: 610, y: 65, s: 1.2, v: 0.18 },
+            { x: 840, y: 120, s: 0.9, v: 0.12 }
+        ];
+
+        var particles = [];
+
+        function resetGame() {
+            player.x = 40;
+            player.y = 346;
+            player.vx = 0;
+            player.vy = 0;
+            player.onGround = false;
+            player.hasCrown = false;
+            player.crownY = 310;
+            player.facing = 1;
+            player.walkCycle = 0;
+            minhoca.x = 480;
+            minhoca.y = 214;
+            minhoca.vx = 1.2;
+            minhoca.alive = true;
+            haste.flagY = 210;
+            mola.bounceAnim = 0;
+            springLatched = false;
+            won = false;
+            victoryAnimationDone = false;
+            timeLeft = 180;
+            lives = 3;
+            particles = [];
+            keys = {};
+        }
+
+        function goToStartScreen() {
+            if (returnTimer) {
+                clearTimeout(returnTimer);
+                returnTimer = null;
+            }
+            gameStarted = false;
+            resetGame();
+            startScreen.classList.remove("hidden");
+        }
+
+        function scheduleReturn() {
+            if (returnTimer) return;
+            returnTimer = setTimeout(goToStartScreen, 2000);
+        }
+
+        startBtn.addEventListener("click", function() {
+            if (returnTimer) {
+                clearTimeout(returnTimer);
+                returnTimer = null;
+            }
+            resetGame();
+            gameStarted = true;
+            startScreen.classList.add("hidden");
+        });
+
+        function spawnParticles(x, y, color, count, speed) {
+            for (var i = 0; i < count; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * speed * 2,
+                    vy: (Math.random() - 0.8) * speed * 2,
+                    life: 0.4 + Math.random() * 0.3,
+                    maxLife: 0.7,
+                    r: 2 + Math.random() * 3.5,
+                    color: color
+                });
+            }
+        }
+
+        function update(dt) {
+            animTime += dt;
+
+            for (var i = 0; i < clouds.length; i++) {
+                clouds[i].x += clouds[i].v;
+                if (clouds[i].x - 80 > canvas.width) clouds[i].x = -80;
+            }
+
+            for (var j = particles.length - 1; j >= 0; j--) {
+                var p = particles[j];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.12;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(j, 1);
+            }
+
+            if (mola.bounceAnim > 0) mola.bounceAnim = Math.max(0, mola.bounceAnim - dt * 4);
+
+            var wasOnGround = player.onGround;
+            player.vx = (keys["ArrowRight"] || keys["KeyD"] ? 1 : 0) - (keys["ArrowLeft"] || keys["KeyA"] ? 1 : 0);
+            if (player.vx !== 0) {
+                player.facing = player.vx;
+                if (player.onGround) player.walkCycle += dt * 14;
+            } else {
+                player.walkCycle = 0;
+            }
+
+            var jumpPressed = keys["Space"] || keys["ArrowUp"] || keys["KeyW"];
+            var jumped = jumpPressed && player.onGround;
+            if (jumped) {
+                player.vy = player.jump;
+                player.onGround = false;
+                spawnParticles(player.x + player.w / 2, player.y + player.h, "#f1faee", 6, 1.8);
+            }
+
+            player.vy += GRAVITY;
+            player.x += player.vx * player.speed;
+            player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+            var previousBottom = player.y + player.h;
+            player.y += player.vy;
+
+            player.onGround = false;
+            for (var k = 0; k < platforms.length; k++) {
+                var platform = platforms[k];
+                var horizontalOverlap = player.x + player.w > platform.x &&
+                                        player.x < platform.x + platform.w;
+                var crossedTop = previousBottom <= platform.y &&
+                                 player.y + player.h >= platform.y;
+
+                if (horizontalOverlap && crossedTop && player.vy >= 0) {
+                    player.y = platform.y - player.h;
+                    player.vy = 0;
+                    player.onGround = true;
+                }
+            }
+
+            if (!wasOnGround && player.onGround) {
+                spawnParticles(player.x + player.w / 2, player.y + player.h, "#d4a373", 5, 1.4);
+            }
+
+            var touchingSpring = player.x + player.w > mola.x &&
+                                 player.x < mola.x + mola.w &&
+                                 player.y + player.h > mola.y &&
+                                 player.y < mola.y + mola.h;
+            if (!touchingSpring) {
+                springLatched = false;
+            } else if (!springLatched && player.onGround && !jumped) {
+                player.vy = mola.boostY;
+                player.onGround = false;
+                springLatched = true;
+                mola.bounceAnim = 1;
+                spawnParticles(mola.x + mola.w / 2, mola.y, "#ffb703", 10, 2.8);
+            }
+
+            if (minhoca.alive) {
+                minhoca.x += minhoca.vx;
+                if (minhoca.x <= 460) {
+                    minhoca.x = 460;
+                    minhoca.vx = Math.abs(minhoca.vx);
+                } else if (minhoca.x + minhoca.w >= 700) {
+                    minhoca.x = 700 - minhoca.w;
+                    minhoca.vx = -Math.abs(minhoca.vx);
+                }
+
+                var touchingWorm = player.x + player.w > minhoca.x &&
+                                   player.x < minhoca.x + minhoca.w &&
+                                   player.y + player.h > minhoca.y &&
+                                   player.y < minhoca.y + minhoca.h;
+                if (touchingWorm) {
+                    var stomped = player.vy >= 0 && previousBottom < minhoca.y + minhoca.h;
+                    if (stomped) {
+                        minhoca.alive = false;
+                        player.vy = -8;
+                        player.onGround = false;
+                        spawnParticles(minhoca.x + minhoca.w / 2, minhoca.y + minhoca.h / 2, "#b5179e", 16, 3.5);
+                    } else {
+                        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#e63946", 14, 3);
+                        lives--;
+                        if (lives > 0) {
+                            player.x = 40;
+                            player.y = 346;
+                            player.vx = 0;
+                            player.vy = 0;
+                            player.onGround = false;
+                        } else {
+                            scheduleReturn();
+                        }
+                    }
+                }
+            }
+
+            var touchingGoal = player.x + player.w >= haste.x &&
+                               player.x <= haste.x + haste.w &&
+                               player.y + player.h >= haste.y &&
+                               player.y <= haste.y + haste.h;
+            if (!minhoca.alive && touchingGoal) {
+                won = true;
+                player.hasCrown = true;
+                player.crownY = player.y - 68;
+                spawnParticles(haste.x + 12, haste.y + 20, "#ffd166", 20, 4);
+            }
+
+            if (player.y > canvas.height) {
+                lives--;
+                if (lives > 0) {
+                    player.x = 40;
+                    player.y = 346;
+                    player.vx = 0;
+                    player.vy = 0;
+                    player.onGround = false;
+                } else {
+                    scheduleReturn();
+                }
+            }
+        }
+
+        function updateVictoryAnimation() {
+            var crownTargetY = player.y - 8;
+            haste.flagY = Math.max(haste.y, haste.flagY - 2);
+            player.crownY = Math.min(crownTargetY, player.crownY + 3);
+            victoryAnimationDone = haste.flagY === haste.y && player.crownY === crownTargetY;
+            if (victoryAnimationDone) {
+                scheduleReturn();
+            }
+        }
+
+        function drawRoundRect(x, y, w, h, r) {
+            var radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawBackground() {
+            var sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            sky.addColorStop(0, "#4ea8de");
+            sky.addColorStop(0.65, "#90e0ef");
+            sky.addColorStop(1, "#caf0f8");
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            var sunX = 830, sunY = 90;
+            var glow = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 90);
+            glow.addColorStop(0, "rgba(255, 230, 109, 0.9)");
+            glow.addColorStop(0.5, "rgba(255, 230, 109, 0.25)");
+            glow.addColorStop(1, "rgba(255, 230, 109, 0)");
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 90, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#ffe66d";
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+            for (var i = 0; i < clouds.length; i++) {
+                var c = clouds[i];
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 20 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 22 * c.s, c.y - 10 * c.s, 24 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 48 * c.s, c.y, 18 * c.s, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = "#72b095";
+            ctx.beginPath();
+            ctx.moveTo(0, 480);
+            ctx.quadraticCurveTo(160, 290, 340, 410);
+            ctx.quadraticCurveTo(540, 260, 740, 400);
+            ctx.quadraticCurveTo(880, 300, 960, 420);
+            ctx.lineTo(960, 480);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#52b788";
+            ctx.beginPath();
+            ctx.moveTo(0, 480);
+            ctx.quadraticCurveTo(120, 360, 280, 440);
+            ctx.quadraticCurveTo(460, 340, 640, 440);
+            ctx.quadraticCurveTo(810, 350, 960, 450);
+            ctx.lineTo(960, 480);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPlatforms() {
+            for (var i = 0; i < platforms.length; i++) {
+                var p = platforms[i];
+                ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+                drawRoundRect(p.x + 4, p.y + 6, p.w, p.h, 8);
+
+                var dirt = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+                dirt.addColorStop(0, "#8d5b34");
+                dirt.addColorStop(1, "#5c3a21");
+                ctx.fillStyle = dirt;
+                drawRoundRect(p.x, p.y, p.w, p.h, 6);
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+                for (var dx = 18; dx < p.w - 16; dx += 36) {
+                    if (p.h > 30) {
+                        drawRoundRect(p.x + dx, p.y + 26, 14, 8, 4);
+                        drawRoundRect(p.x + dx + 12, p.y + 50, 10, 6, 3);
+                    }
+                }
+
+                ctx.fillStyle = "#40916c";
+                drawRoundRect(p.x - 2, p.y, p.w + 4, 11, 5);
+                ctx.fillStyle = "#74c69d";
+                drawRoundRect(p.x, p.y + 1, p.w, 4, 2);
+            }
+        }
+
+        function drawSpring() {
+            var stretch = mola.bounceAnim * 6;
+            var bottomY = mola.y + mola.h;
+            var topY = mola.y - stretch;
+            var coilTop = topY + 6;
+
+            ctx.fillStyle = "#495057";
+            drawRoundRect(mola.x - 2, bottomY - 5, mola.w + 4, 5, 2);
+
+            ctx.strokeStyle = "#ced4da";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(mola.x + 5, bottomY - 5);
+            ctx.lineTo(mola.x + mola.w - 5, bottomY - 5 - (bottomY - 5 - coilTop) * 0.66);
+            ctx.lineTo(mola.x + 5, bottomY - 5 - (bottomY - 5 - coilTop) * 0.33);
+            ctx.lineTo(mola.x + mola.w - 5, coilTop);
+            ctx.stroke();
+
+            ctx.fillStyle = "#e63946";
+            drawRoundRect(mola.x - 2, topY, mola.w + 4, 7, 3);
+            ctx.fillStyle = "#ff8fa3";
+            drawRoundRect(mola.x + 2, topY + 1, mola.w - 4, 2, 1);
+        }
+
+        function drawWorm() {
+            if (!minhoca.alive) return;
+            var segs = 4;
+            var dir = minhoca.vx >= 0 ? 1 : -1;
+
+            for (var i = 0; i < segs; i++) {
+                var wave = Math.sin(animTime * 10 + i * 1.1) * 2;
+                var cx = minhoca.x + 4 + i * 7;
+                var cy = minhoca.y + 9 + (i === segs - 1 ? 0 : wave);
+                var r = i === 0 || i === segs - 1 ? 7 : 6.5;
+
+                ctx.fillStyle = i % 2 === 0 ? "#7209b7" : "#9d4edd";
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            var headX = dir === 1 ? minhoca.x + minhoca.w - 6 : minhoca.x + 6;
+            ctx.fillStyle = "#fff";
+            ctx.beginPath();
+            ctx.arc(headX, minhoca.y + 7, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#111";
+            ctx.beginPath();
+            ctx.arc(headX + dir * 1, minhoca.y + 7, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawFlag() {
+            ctx.fillStyle = "#adb5bd";
+            drawRoundRect(haste.x, haste.y, haste.w, haste.h, 3);
+            ctx.fillStyle = "#f8f9fa";
+            ctx.fillRect(haste.x + 1, haste.y + 2, 2, haste.h - 4);
+
+            ctx.fillStyle = "#ffd166";
+            ctx.beginPath();
+            ctx.arc(haste.x + haste.w / 2, haste.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            var fx = haste.x + haste.w;
+            var fy = haste.flagY;
+            ctx.fillStyle = minhoca.alive ? "#e76f51" : "#2ec4b6";
+            drawRoundRect(fx, fy, 30, 20, 4);
+
+            ctx.fillStyle = "#1d3557";
+            ctx.fillRect(fx + 7, fy + 6, 3, 3);
+            ctx.fillRect(fx + 18, fy + 6, 3, 3);
+            ctx.fillRect(fx + 8, fy + 13, 12, 2);
+        }
+
+        function drawPlayer() {
+            var p = player;
+            var bob = p.onGround && p.vx !== 0 ? Math.abs(Math.sin(p.walkCycle)) * 2 : 0;
+            var legSwing = p.onGround && p.vx !== 0 ? Math.sin(p.walkCycle) * 4 : 0;
+
+            var sprite = won ? playerSprites.win :
+                (!p.onGround ? playerSprites.jump :
+                    (p.vx !== 0 ? playerSprites.run[Math.floor(p.walkCycle / Math.PI) % 2] : playerSprites.idle));
+            var spriteLoaded = sprite.complete && sprite.naturalWidth > 0;
+
+            if (spriteLoaded) {
+                var bounds = getSpriteBounds(sprite);
+                var spriteWidth = 56;
+                var spriteHeight = 80;
+                ctx.save();
+                ctx.translate(p.x + p.w / 2, p.y + p.h - spriteHeight);
+                if (p.facing < 0) ctx.scale(-1, 1);
+                ctx.drawImage(
+                    sprite,
+                    bounds.x, bounds.y, bounds.width, bounds.height,
+                    -spriteWidth / 2, 0, spriteWidth, spriteHeight
+                );
+                ctx.restore();
+            } else {
+                if (p.onGround) {
+                    ctx.fillStyle = "rgba(0,0,0,0.2)";
+                    drawRoundRect(p.x + 2, p.y + p.h - 2, p.w - 4, 4, 2);
+                }
+
+                ctx.fillStyle = "#1d3557";
+                drawRoundRect(p.x + 4 + legSwing, p.y + p.h - 10, 7, 10, 3);
+                drawRoundRect(p.x + p.w - 11 - legSwing, p.y + p.h - 10, 7, 10, 3);
+
+                var bodyGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+                bodyGrad.addColorStop(0, "#f4a261");
+                bodyGrad.addColorStop(1, "#e76f51");
+                ctx.fillStyle = bodyGrad;
+                drawRoundRect(p.x, p.y - bob, p.w, p.h - 6, 7);
+
+                var eyeOffset = p.facing === 1 ? 3 : -3;
+                ctx.fillStyle = "#fff";
+                ctx.beginPath();
+                ctx.arc(p.x + 9 + eyeOffset, p.y + 14 - bob, 3.5, 0, Math.PI * 2);
+                ctx.arc(p.x + 19 + eyeOffset, p.y + 14 - bob, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#1d3557";
+                ctx.beginPath();
+                ctx.arc(p.x + 9 + eyeOffset + p.facing, p.y + 14 - bob, 1.7, 0, Math.PI * 2);
+                ctx.arc(p.x + 19 + eyeOffset + p.facing, p.y + 14 - bob, 1.7, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#1d3557";
+                drawRoundRect(p.x - 3, p.y - 5 - bob, p.w + 6, 7, 3);
+                ctx.fillStyle = "#457b9d";
+                drawRoundRect(p.x + 2, p.y - 11 - bob, p.w - 4, 7, 3);
+            }
+
+            if (p.hasCrown) {
+                var cy = p.crownY;
+                ctx.fillStyle = "#ffd166";
+                ctx.beginPath();
+                ctx.moveTo(p.x + 2, cy + 10);
+                ctx.lineTo(p.x + 2, cy);
+                ctx.lineTo(p.x + 8, cy + 5);
+                ctx.lineTo(p.x + p.w / 2, cy - 2);
+                ctx.lineTo(p.x + p.w - 8, cy + 5);
+                ctx.lineTo(p.x + p.w - 2, cy);
+                ctx.lineTo(p.x + p.w - 2, cy + 10);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function drawParticles() {
+            for (var i = 0; i < particles.length; i++) {
+                var p = particles[i];
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        function drawHUD() {
+            ctx.fillStyle = "rgba(29, 53, 87, 0.72)";
+            drawRoundRect(16, 14, 150, 36, 10);
+            ctx.fillStyle = "#f1faee";
+            ctx.font = "bold 17px Segoe UI, Arial";
+            ctx.fillText("Tempo: " + Math.ceil(timeLeft) + "s", 28, 38);
+
+            ctx.fillStyle = "rgba(29, 53, 87, 0.72)";
+            drawRoundRect(16, 426, 86, 40, 10);
+            ctx.fillStyle = "#f4a261";
+            drawRoundRect(26, 435, 22, 22, 5);
+            ctx.fillStyle = "#1d3557";
+            drawRoundRect(24, 431, 26, 5, 2);
+            ctx.fillStyle = "#000";
+            ctx.fillRect(31, 441, 3, 3);
+            ctx.fillRect(40, 441, 3, 3);
+            ctx.fillStyle = "#f1faee";
+            ctx.font = "bold 18px Segoe UI, Arial";
+            ctx.fillText("x" + lives, 56, 452);
+
+            var msg = null;
+            var color = "#ffd166";
+            if (won) { msg = "PARABÉNS!"; color = "#ffd166"; }
+            else if (lives <= 0) { msg = "FIM DE JOGO"; color = "#ff6b6b"; }
+            else if (timeLeft <= 0) { msg = "TEMPO ACABOU"; color = "#ff9f1c"; }
+
+            if (msg) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = color;
+                ctx.font = "bold 52px Segoe UI, Arial";
+                ctx.textAlign = "center";
+                ctx.fillText(msg, canvas.width / 2, canvas.height / 2 + 16);
+                ctx.textAlign = "start";
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+            drawPlatforms();
+            drawSpring();
+            drawWorm();
+            drawFlag();
+            drawPlayer();
+            drawParticles();
+            if (gameStarted) {
+                drawHUD();
+            }
+        }
+
+        var lastTime = performance.now();
+        function loop(now) {
+            var dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (gameStarted) {
+                if (!won && lives > 0 && timeLeft > 0) {
+                    timeLeft = Math.max(0, timeLeft - dt);
+                    if (timeLeft <= 0) {
+                        scheduleReturn();
+                    } else {
+                        update(dt);
+                    }
+                }
+                if (won && !victoryAnimationDone) {
+                    updateVictoryAnimation();
+                }
+            }
+
+            draw();
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
